@@ -1,5 +1,7 @@
 # Contributing
 
+Every change follows the org-wide [rigor rules](https://github.com/openwatersio/.github/blob/main/docs/agents/rigor.md). The first of them: when something fails or looks wrong, find the cause and fix it there instead of working around it.
+
 ## GitHub Actions
 
 Run `gh actions-lock` after adding a workflow or changing an action reference, and commit the generated lockfile with the workflow changes. Install it with `gh extension install github/gh-actions-lock`. Dependabot updates the lockfile for action version bumps in onboarded workflows.
