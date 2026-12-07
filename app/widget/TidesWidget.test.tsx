@@ -29,6 +29,9 @@ describe('TidesWidget', () => {
   });
 
   it('shows the level now and the next high or low water', async () => {
+    // Use a time when the San Francisco fixture has a tide turn in the widget's prediction window.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T13:15:00Z'));
     vi.mocked(connectExtension).mockRejectedValue(new Error('no host'));
     render(<TidesWidget />);
 

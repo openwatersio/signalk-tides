@@ -1,6 +1,4 @@
-# Signal K's shared plugin CI: installs, builds and tests the plugin on Linux,
-# macOS and Windows. The Signal K plugin registry looks for this run on the
-# commit each release is published from and scores the plugin by it.
+# The Signal K plugin registry scores the plugin using the CI run on the commit each release is published from.
 name: Signal K Plugin CI
 
 on:
@@ -12,7 +10,7 @@ permissions:
 
 jobs:
   plugin-ci:
-    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@19f564f46a70c3ab3e2479b05d4847f9885abd20 # master
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@40e02eadf761d77fa20ae4df453c20ed80e6941e # master
     with:
       # The registry runs this command too. The browser suite needs Chromium,
       # which neither has, so it runs in ci.yml.
