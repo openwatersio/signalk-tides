@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   plugin-ci:
-    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@40e02eadf761d77fa20ae4df453c20ed80e6941e # master
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@e6a2bbf62bca603ff38dae8bf8956f588877f5b0 # master
     with:
       # The registry runs this command too. The browser suite needs Chromium,
       # which neither has, so it runs in ci.yml.
