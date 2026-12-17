@@ -65,3 +65,23 @@ export function timeToNextExtreme(extremes: Extreme[], time: Date): number | nul
   if (!next) return null;
   return Math.ceil((next.time.getTime() - time.getTime()) / 1000);
 }
+
+/**
+ * The next high water and the next low water at or after `time`, each
+ * `undefined` when the forecast has none. A subordinate station can have two
+ * lows in a row (its high and low offsets differ, so the corrected turns can
+ * leave their reference order), so take each kind on its own rather than the
+ * first two extremes. Tolerates unsorted input.
+ */
+export function nextHighAndLow(
+  extremes: Extreme[],
+  time: Date,
+): { High?: Extreme; Low?: Extreme } {
+  const upcoming = extremes
+    .filter((extreme) => extreme.time >= time)
+    .sort((a, b) => a.time.getTime() - b.time.getTime());
+  return {
+    High: upcoming.find((extreme) => extreme.high),
+    Low: upcoming.find((extreme) => !extreme.high),
+  };
+}
