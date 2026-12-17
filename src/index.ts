@@ -29,6 +29,8 @@ import {
 } from "./calculations.js";
 import FileCache from "./cache.js";
 import { withVesselPosition } from "./middleware.js";
+import { startCurrentsS100 } from "./s100/index.js";
+import type { CurrentsS100Config } from "./s100/index.js";
 import {
   PLOTTER_EXTENSION_ID,
   plotterExtensionManifest,
@@ -39,6 +41,7 @@ type Forecast = ReturnType<Predictor["getExtremesPrediction"]>;
 
 interface Config {
   defaultStation?: string;
+  currentsS100?: CurrentsS100Config;
 }
 
 // Recompute and republish on a fixed interval. Predictions are computed locally
@@ -103,6 +106,25 @@ export default function (app: ServerAPI): Plugin {
             "Use the closest station to the vessel's current position, or pick a default nearby station.",
           default: "auto",
           oneOf: await defaultStationOptions(),
+        },
+        currentsS100: {
+          type: "object",
+          title: "S-111 current predictions (experimental)",
+          description:
+            "Offers Slackwater's NOAA current predictions as IHO S-111 data for chart plotters. Not for navigation.",
+          properties: {
+            enabled: {
+              type: "boolean",
+              title: "Enable",
+              default: false,
+            },
+            exchangeSetDirectory: {
+              type: "string",
+              title: "Exchange set folder",
+              description:
+                "A folder of its own under the charts provider's chart path, such as /home/pi/.signalk/charts/slackwater-currents (empty, or one this plugin created before). The plugin writes an S-100 exchange set there and refreshes it every six hours.",
+            },
+          },
         },
       },
     }),
@@ -216,6 +238,7 @@ export default function (app: ServerAPI): Plugin {
       stopped = true;
     });
     const cache = new FileCache(app.getDataDirPath());
+    unsubscribes.push(startCurrentsS100(app, config.currentsS100));
 
     // Mount the Slackwater API, with vessel/default resolved to the configured
     // default station (or the nearest one).
