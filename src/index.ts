@@ -23,6 +23,7 @@ import {
   hasTideModel,
   isNoStationNearby,
   isStationNotFound,
+  nextHighAndLow,
   tideStateAt,
   timeToNextExtreme,
 } from "./calculations.js";
@@ -514,10 +515,8 @@ export default function (app: ServerAPI): Plugin {
     function updateTides(now = new Date()) {
       if (!lastForecast || !lastPredictor) return;
 
-      // Get the next two upcoming extremes
-      const nextTides = lastForecast.extremes
-        .filter(({ time }) => time >= now)
-        .slice(0, 2);
+      // The next high and the next low, whichever order they come in
+      const nextTides = nextHighAndLow(lastForecast.extremes, now);
 
       const heightNow = lastPredictor.getWaterLevelAtTime({ time: now }).level;
 
@@ -554,28 +553,24 @@ export default function (app: ServerAPI): Plugin {
                 path: "environment.tide.heightNow" as Path,
                 value: heightNow,
               },
-              // Omitted (not null) when the forecast has no upcoming extreme,
-              // matching how the nextTides flatMap below goes empty.
-              ...(state !== null
-                ? [{ path: "environment.tide.state" as Path, value: state }]
-                : []),
-              ...(secondsToNextExtreme !== null
-                ? [
-                    {
-                      path: "environment.tide.timeToNextExtreme" as Path,
-                      value: secondsToNextExtreme,
-                    },
-                  ]
-                : []),
-              ...nextTides.flatMap(({ label, time, level }) => {
+              // Null, not omitted, when the forecast has no upcoming extreme
+              // (it ran out), or the last value published would stay on
+              // displays, frozen.
+              { path: "environment.tide.state" as Path, value: state },
+              {
+                path: "environment.tide.timeToNextExtreme" as Path,
+                value: secondsToNextExtreme,
+              },
+              ...(["High", "Low"] as const).flatMap((label) => {
+                const next = nextTides[label];
                 return [
                   {
                     path: `environment.tide.height${label}` as Path,
-                    value: level,
+                    value: next?.level ?? null,
                   },
                   {
                     path: `environment.tide.time${label}` as Path,
-                    value: time.toISOString(),
+                    value: next?.time.toISOString() ?? null,
                   },
                 ];
               }),

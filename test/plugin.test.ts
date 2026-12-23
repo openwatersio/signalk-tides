@@ -189,11 +189,14 @@ describe('plugin', () => {
       await plugin.start({}, () => {});
       await sendPosition(HALIFAX);
 
-      expect((await findStation(HALIFAX_CHS_ID)).harmonic_constituents).toHaveLength(0);
+      const halifax = await findStation(HALIFAX_CHS_ID);
+      expect(halifax.harmonic_constituents).toHaveLength(0);
 
       const options = await stationOptions(plugin);
       expect(options.length).toBeGreaterThan(1);
+      // The database may list the station under a newer ID than the saved one
       expect(options.map((o) => o.const)).not.toContain(HALIFAX_CHS_ID);
+      expect(options.map((o) => o.const)).not.toContain(halifax.id);
     });
 
     it('labels a saved station with no tide model', async () => {
@@ -300,6 +303,74 @@ describe('plugin', () => {
       const sent = vi.mocked(app.handleMessage).mock.calls.length;
       await sendPosition(MID_PACIFIC);
       expect(app.handleMessage).toHaveBeenCalledTimes(sent);
+    });
+
+    describe('next high and low', () => {
+      const T0 = new Date('2026-12-17T00:00:00Z');
+      const at = (hours: number) => new Date(T0.getTime() + hours * 3600 * 1000);
+      const extreme = (hours: number, level: number, high: boolean) => ({
+        time: at(hours),
+        level,
+        high,
+        low: !high,
+        label: high ? 'High' : 'Low',
+      });
+      // A subordinate station's separate high and low offsets can put two lows in a row
+      const extremes = [extreme(1, 0.07, false), extreme(2, 0.09, false), extreme(3, 0.11, true), extreme(9, 0.05, false)];
+      const station = {
+        id: 'test/fake',
+        name: 'Fake Station',
+        harmonic_constituents: [{}],
+        getExtremesPrediction: () => ({ station: { name: 'Fake Station' }, datum: 'MLLW', extremes }),
+        getWaterLevelAtTime: () => ({ level: 0.08 }),
+      };
+
+      async function runAt(hours: number, app: ServerAPI) {
+        vi.setSystemTime(at(hours));
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        return publishedValues(app);
+      }
+
+      it('publishes the earliest of each kind, and null for a kind that has run out', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(T0);
+        vi.mocked(findStation).mockImplementation(async () => station as never);
+        try {
+          const { app, sendPosition } = buildApp();
+          plugin = createPlugin(app);
+          await plugin.start({ defaultStation: station.id }, () => {});
+          await sendPosition(SF);
+
+          // The first two extremes are both lows; the high comes third
+          let values = publishedValues(app);
+          expect(values['environment.tide.timeLow']).toBe(at(1).toISOString());
+          expect(values['environment.tide.heightLow']).toBe(0.07);
+          expect(values['environment.tide.timeHigh']).toBe(at(3).toISOString());
+          expect(values['environment.tide.heightHigh']).toBe(0.11);
+          const paths = vi.mocked(app.handleMessage).mock.calls.at(-1)![1].updates!
+            .flatMap((u) => ('values' in u ? u.values : []))
+            .map((v) => v.path);
+          expect(paths.filter((path) => path === 'environment.tide.timeLow')).toHaveLength(1);
+
+          // Only the last low is left
+          values = await runAt(4, app);
+          expect(values['environment.tide.timeHigh']).toBeNull();
+          expect(values['environment.tide.heightHigh']).toBeNull();
+          expect(values['environment.tide.timeLow']).toBe(at(9).toISOString());
+          expect(values['environment.tide.heightLow']).toBe(0.05);
+          expect(values['environment.tide.state']).toBe('falling');
+
+          // The forecast has run out
+          values = await runAt(10, app);
+          for (const path of ['timeHigh', 'heightHigh', 'timeLow', 'heightLow', 'state', 'timeToNextExtreme']) {
+            expect(values[`environment.tide.${path}`], path).toBeNull();
+          }
+          expect(values['environment.tide.heightNow']).toBe(0.08);
+        } finally {
+          vi.useRealTimers();
+          vi.mocked(findStation).mockRestore();
+        }
+      });
     });
 
     it('publishes the configured default station', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tideStateAt, timeToNextExtreme } from "../src/calculations.js";
+import { nextHighAndLow, tideStateAt, timeToNextExtreme } from "../src/calculations.js";
 import type { Extreme } from "@slackwater/engine";
 
 const extreme = (time: string, level: number, high: boolean): Extreme => ({
@@ -65,5 +65,54 @@ describe("timeToNextExtreme", () => {
   it("returns null when there is no upcoming extreme", () => {
     expect(timeToNextExtreme(extremes, new Date("2026-06-05T19:00:00Z"))).toBeNull();
     expect(timeToNextExtreme([], new Date("2026-06-05T03:00:00Z"))).toBeNull();
+  });
+});
+
+describe("nextHighAndLow", () => {
+  it("returns the next high and the next low", () => {
+    const next = nextHighAndLow(extremes, new Date("2026-06-05T03:00:00Z"));
+    expect(next.Low?.time).toEqual(new Date("2026-06-05T06:12:00Z"));
+    expect(next.High?.time).toEqual(new Date("2026-06-05T12:30:00Z"));
+  });
+
+  it("finds a high and a low when the first two extremes are both lows", () => {
+    // A subordinate station's separate high and low offsets can put two lows in a row
+    const twoLows = [
+      extreme("2026-06-05T00:37:00Z", 0.07, false),
+      extreme("2026-06-05T09:43:00Z", 0.09, false),
+      extreme("2026-06-05T10:45:00Z", 0.11, true),
+    ];
+    const next = nextHighAndLow(twoLows, new Date("2026-06-05T00:00:00Z"));
+    expect(next.Low?.time).toEqual(new Date("2026-06-05T00:37:00Z"));
+    expect(next.High?.time).toEqual(new Date("2026-06-05T10:45:00Z"));
+  });
+
+  it("includes an extreme at the exact moment", () => {
+    const next = nextHighAndLow(extremes, new Date("2026-06-05T06:12:00Z"));
+    expect(next.Low?.time).toEqual(new Date("2026-06-05T06:12:00Z"));
+  });
+
+  it("handles unsorted input", () => {
+    const shuffled = [extremes[2], extremes[0], extremes[3], extremes[1]];
+    const next = nextHighAndLow(shuffled, new Date("2026-06-05T03:00:00Z"));
+    expect(next.Low?.time).toEqual(new Date("2026-06-05T06:12:00Z"));
+    expect(next.High?.time).toEqual(new Date("2026-06-05T12:30:00Z"));
+  });
+
+  it("leaves out a kind the forecast has none of", () => {
+    // Only the 18:45 low is left
+    const lowOnly = nextHighAndLow(extremes, new Date("2026-06-05T13:00:00Z"));
+    expect(lowOnly.Low?.time).toEqual(new Date("2026-06-05T18:45:00Z"));
+    expect(lowOnly.High).toBeUndefined();
+
+    // Only a high is left
+    const highOnly = nextHighAndLow(extremes.slice(0, 3), new Date("2026-06-05T07:00:00Z"));
+    expect(highOnly.High?.time).toEqual(new Date("2026-06-05T12:30:00Z"));
+    expect(highOnly.Low).toBeUndefined();
+
+    expect(nextHighAndLow(extremes, new Date("2026-06-05T19:00:00Z"))).toEqual({
+      High: undefined,
+      Low: undefined,
+    });
   });
 });

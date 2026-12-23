@@ -26,6 +26,8 @@ It publishes the following [tide data](https://signalk.org/specification/1.7.0/d
 * `environment.tide.state` — tide trend, `rising` or `falling`
 * `environment.tide.timeToNextExtreme` — seconds until the next high or low water
 
+`heightHigh` and `timeHigh` are the next high water, and `heightLow` and `timeLow` the next low water, whichever comes first. When the forecast has none of a kind left (its seven days ran out before the plugin refreshed it), that kind, `state` and `timeToNextExtreme` are `null`.
+
 For each `environment.depth.belowSurface` reading it publishes `environment.depth.belowChartDatum`, the depth below the datum named in `environment.tide.datum`. Charts for an area normally use the same datum as its tide stations, so you can compare this depth with charted soundings. That comparison doesn't hold when the station is far away or in another country's waters. The depth is `null` when the station has no chart datum.
 
 ### Tides API
