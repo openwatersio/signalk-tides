@@ -2,10 +2,10 @@ import { useRef, useState } from "react";
 import {
   NearbyStations,
   StationSearch,
-  StationsMap,
   useStation,
   type StationSummary,
 } from "@slackwater/react";
+import { StationsMap } from "@slackwater/react/map";
 import { VESSEL_STATION_ID } from "./hooks/useStationId";
 
 // No API key needed; OSM raster tiles are enough for browsing stations.
