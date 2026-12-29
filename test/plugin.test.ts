@@ -396,6 +396,31 @@ describe('plugin', () => {
       expect(publishedStationName(app)).toBe(station.name);
     });
 
+    it('keeps publishing upcoming tides past the first forecast without a position', async () => {
+      const station = await nearestStation(SF);
+      vi.useFakeTimers();
+      try {
+        const { app } = buildApp();
+        plugin = createPlugin(app);
+        await plugin.start({ defaultStation: station.id }, () => {});
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+
+        // Past the end of the first forecast, then long enough for a reload
+        vi.setSystemTime(Date.now() + 8 * 24 * 3600 * 1000);
+        await vi.advanceTimersByTimeAsync(61 * 60 * 1000);
+
+        const values = publishedValues(app);
+        const now = Date.now();
+        for (const path of ['timeHigh', 'timeLow']) {
+          const time = new Date(values[`environment.tide.${path}`] as string).getTime();
+          expect(time, path).toBeGreaterThanOrEqual(now - 60 * 1000);
+        }
+        expect(values['environment.tide.state']).toMatch(/rising|falling/);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('skips a nearer station with no tide model', async () => {
       expect((await findStation(HALIFAX_CHS_ID)).harmonic_constituents).toHaveLength(0);
 
