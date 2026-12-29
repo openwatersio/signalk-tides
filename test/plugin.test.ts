@@ -524,6 +524,27 @@ describe('plugin', () => {
     });
   });
 
+  describe('tides resource', () => {
+    it('gives the extremes on both sides of now', async () => {
+      const { app, sendPosition } = buildApp();
+      plugin = createPlugin(app);
+      await plugin.start({}, () => {});
+      await sendPosition(SF);
+
+      const provider = vi.mocked(app.registerResourceProvider).mock.calls.find(([p]) => p.type === 'tides')![0];
+      const { extremes } = (await provider.methods.listResources({})) as unknown as { extremes: { time: Date }[] };
+      const now = Date.now();
+      expect(extremes.some(({ time }) => time.getTime() < now)).toBe(true);
+      expect(extremes.some(({ time }) => time.getTime() > now)).toBe(true);
+
+      // The published next high and low are still ahead
+      for (const path of ['timeHigh', 'timeLow']) {
+        const time = new Date(publishedValues(app)[`environment.tide.${path}`] as string).getTime();
+        expect(time, path).toBeGreaterThan(now - 60 * 1000);
+      }
+    });
+  });
+
   describe('start', () => {
     it('throws synchronously so the server can roll back', () => {
       const { app } = buildApp();

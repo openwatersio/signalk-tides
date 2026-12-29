@@ -44,6 +44,8 @@ interface Config {
 // Recompute and republish on a fixed interval. Predictions are computed locally
 // by slackwater, so this is cheap and needs no configuration.
 const UPDATE_INTERVAL = 60 * 1000; // 1 minute
+// Long enough to hold an extreme on a semi-diurnal or a diurnal tide
+const PREVIOUS_EXTREME_WINDOW = 24 * 60 * 60 * 1000; // 1 day
 const API_PATH = "/signalk/v2/api/tides";
 const COMPENSATED_DEPTH_PATH = "environment.depth.belowChartDatum" as Path;
 
@@ -364,10 +366,12 @@ export default function (app: ServerAPI): Plugin {
         : `Updated tide forecast from ${station.name}, ${Math.round(distance)} km away`;
     }
 
+    // Start before now so the previous high or low is included: a client needs
+    // the extremes on both sides of now to place the current height between them.
     function forecastFor(predictor: Predictor): Forecast {
       const now = new Date();
       return predictor.getExtremesPrediction({
-        start: now,
+        start: new Date(now.getTime() - PREVIOUS_EXTREME_WINDOW),
         end: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
       });
     }
