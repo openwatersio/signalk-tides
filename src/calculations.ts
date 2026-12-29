@@ -3,13 +3,21 @@ import type { Extreme, Station } from "@slackwater/engine";
 export type TideState = "rising" | "falling";
 
 /**
- * How far from the vessel a station may be and still stand in for its tide. Past
+ * How far from the vessel a station may be and still stand in for its tide, unless
+ * the `maxStationDistance` setting says otherwise. Past
  * this a station gives a plausible tide for other water, so the plugin publishes
  * none. Half of the CHS positions with no model have a station that predicts
  * within 28 km, and 184 of 1,057 have none within 100 km. This project's
  * definition, not a published figure.
  */
 export const MAX_STATION_KM = 100;
+
+/** The configured range in kilometers, or the default when it is unset or unusable. */
+export function stationRange(configured: unknown): number {
+  return typeof configured === "number" && Number.isFinite(configured) && configured > 0
+    ? configured
+    : MAX_STATION_KM;
+}
 
 /** Whether a location lookup found nothing in range. */
 export function isNoStationNearby(e: unknown): boolean {

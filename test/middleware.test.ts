@@ -83,6 +83,15 @@ describe('withVesselPosition middleware', () => {
       expect(response.headers.location).toBe('/signalk/v2/api/tides/stations/noaa/9414290');
     });
 
+    it('looks as far as the configured maximum distance', async () => {
+      mockNearest('noaa/9414290');
+      const app = express();
+      app.use('/signalk/v2/api/tides', withVesselPosition(mockRouter, atSF, undefined, () => 250));
+      await request(app).get('/signalk/v2/api/tides/stations/vessel/default').expect(303);
+
+      expect(nearestStation).toHaveBeenCalledWith(expect.objectContaining({ maxDistance: 250 }));
+    });
+
     it('preserves query parameters in redirect', async () => {
       mockNearest('noaa/9414290');
       const response = await request(buildApp(atSF))

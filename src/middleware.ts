@@ -11,13 +11,6 @@ import {
 } from "./calculations.js";
 import type { Position } from "@signalk/server-api";
 
-const nearestToVessel = ({ latitude, longitude }: Position) =>
-  nearestStation({
-    latitude,
-    longitude,
-    maxDistance: MAX_STATION_KM,
-  });
-
 /**
  * Middleware that resolves the vessel/default station alias and bare
  * location-based queries (/extremes, /timeline) against the configured default
@@ -28,7 +21,15 @@ export function withVesselPosition(
   router: RequestHandler,
   getPosition: () => Position | null,
   getDefaultStationId?: () => string | null,
+  getMaxDistance: () => number = () => MAX_STATION_KM,
 ): RequestHandler {
+  const nearestToVessel = ({ latitude, longitude }: Position) =>
+    nearestStation({
+      latitude,
+      longitude,
+      maxDistance: getMaxDistance(),
+    });
+
   // signalk-server runs Express 4, which ignores a rejected handler and leaves
   // the request hanging, so every failure has to reach next().
   return async (req, res, next) => {
