@@ -40,7 +40,7 @@ $ curl http://localhost:3000/signalk/v2/api/tides/stations/vessel/default/extrem
 
 ### Tides resource
 
-It also registers a `tides` resource, which returns the next 7 days of tide extremes for the vessel's position.
+It also registers a `tides` resource, which returns the next 7 days of tide extremes for the vessel's position. `previousExtreme` is the high or low before them, so a client can place the current height between the extremes on both sides of it.
 
 ```
 $ curl http://localhost:3000/signalk/v2/api/resources/tides
@@ -58,6 +58,7 @@ $ curl http://localhost:3000/signalk/v2/api/resources/tides
       "latitude": 37.806,
       "longitude": -122.465
    },
+   "previousExtreme": { "time": "2025-03-28T18:32:00.000Z", "level": 1.571, "high": true, "low": false, "label": "High" },
    "extremes": [
       { "time": "2025-03-29T00:45:00.000Z", "level": 0.025, "high": false, "low": true, "label": "Low" },
       { "time": "2025-03-29T07:20:00.000Z", "level": 1.928, "high": true, "low": false, "label": "High" }
