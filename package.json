@@ -37,8 +37,10 @@
   ],
   "license": "Apache-2.0",
   "dependencies": {
+    "@dirkwa/s-100": "^1.4.1",
     "@signalk/server-api": "^2.35.0",
     "@slackwater/api": "^2.0.0-beta.1",
+    "@slackwater/database": "1.0.5-beta.20261213",
     "@slackwater/engine": "^2.0.0-beta.0",
     "@slackwater/react": "^1.0.0-beta.2",
     "express": "^5.3.0",
