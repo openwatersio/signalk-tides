@@ -268,6 +268,36 @@ describe('plugin', () => {
       expect(app.setPluginStatus).toHaveBeenCalledWith(`No tide station within ${MAX_STATION_KM} km of the vessel`);
     });
 
+    it('looks for a station as far as the configured maximum distance', async () => {
+      const { app, sendPosition } = buildApp();
+      plugin = createPlugin(app);
+      await plugin.start({ maxStationDistance: 5000 }, () => {});
+      await sendPosition(MID_PACIFIC);
+
+      expect(publishedStationName(app)).toBe((await nearestStation(MID_PACIFIC)).name);
+      expect(publishedValue(app, 'environment.tide.stationDistance')).toBeGreaterThan(100_000);
+      expect(publishedValue(app, 'environment.tide.heightNow')).toBeTypeOf('number');
+    });
+
+    it('publishes no tide from a station past a shorter maximum distance', async () => {
+      const { app, sendPosition } = buildApp();
+      plugin = createPlugin(app);
+      await plugin.start({ maxStationDistance: 0.001 }, () => {});
+      await sendPosition(SF);
+
+      expect(publishedStationName(app)).toBeNull();
+      expect(app.setPluginStatus).toHaveBeenCalledWith('No tide station within 0.001 km of the vessel');
+    });
+
+    it.each([0, -5, null, '250'])('keeps the default maximum distance for %j', async (maxStationDistance) => {
+      const { app, sendPosition } = buildApp();
+      plugin = createPlugin(app);
+      await plugin.start({ maxStationDistance }, () => {});
+      await sendPosition(MID_PACIFIC);
+
+      expect(app.setPluginStatus).toHaveBeenCalledWith('No tide station within 100 km of the vessel');
+    });
+
     it('still publishes a configured station out of range, with no distance', async () => {
       const station = await nearestStation(SF);
       const { app, sendPosition } = buildApp();

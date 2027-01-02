@@ -20,6 +20,7 @@ import { createRoutes } from "@slackwater/api";
 import { findStation, nearestStation, stationsNear } from "slackwater";
 import {
   MAX_STATION_KM,
+  stationRange,
   hasTideModel,
   isNoStationNearby,
   isStationNotFound,
@@ -39,6 +40,7 @@ type Forecast = ReturnType<Predictor["getExtremesPrediction"]>;
 
 interface Config {
   defaultStation?: string;
+  maxStationDistance?: number;
 }
 
 // Recompute and republish on a fixed interval. Predictions are computed locally
@@ -103,6 +105,14 @@ export default function (app: ServerAPI): Plugin {
             "Use the closest station to the vessel's current position, or pick a default nearby station.",
           default: "auto",
           oneOf: await defaultStationOptions(),
+        },
+        maxStationDistance: {
+          type: "number",
+          title: "Maximum distance to the closest station (km)",
+          description:
+            "With no station in this range, no tide is published. The farther the station, the less its tide may match the tide at the vessel. A default station picked above is used at any distance.",
+          default: MAX_STATION_KM,
+          exclusiveMinimum: 0,
         },
       },
     }),
@@ -227,6 +237,7 @@ export default function (app: ServerAPI): Plugin {
       createRoutes() as unknown as RequestHandler,
       () => lastPosition,
       () => config.defaultStation ?? null,
+      () => stationRange(config.maxStationDistance),
     );
 
     // Register tide predictions as a resource provider
@@ -329,17 +340,18 @@ export default function (app: ServerAPI): Plugin {
         }
       }
       if (lastPosition) {
+        const maxDistance = stationRange(config.maxStationDistance);
         try {
           return await nearestStation({
             ...lastPosition,
-            maxDistance: MAX_STATION_KM,
+            maxDistance,
           });
         } catch (e: unknown) {
           if (isNoStationNearby(e)) {
             // A status would replace the error about the saved station
             if (!stopped && !failed) {
               app.setPluginStatus(
-                `No tide station within ${MAX_STATION_KM} km of the vessel`,
+                `No tide station within ${maxDistance} km of the vessel`,
               );
             }
             return null;
