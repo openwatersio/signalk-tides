@@ -44,6 +44,8 @@ interface Config {
 // Recompute and republish on a fixed interval. Predictions are computed locally
 // by slackwater, so this is cheap and needs no configuration.
 const UPDATE_INTERVAL = 60 * 1000; // 1 minute
+// Long enough to hold an extreme on a semi-diurnal or a diurnal tide
+const PREVIOUS_EXTREME_WINDOW = 24 * 60 * 60 * 1000; // 1 day
 const API_PATH = "/signalk/v2/api/tides";
 const COMPENSATED_DEPTH_PATH = "environment.depth.belowChartDatum" as Path;
 
@@ -238,7 +240,11 @@ export default function (app: ServerAPI): Plugin {
           if (!predictor) {
             throw new Error("No position or default station available");
           }
-          return forecastFor(predictor) as unknown as Record<string, unknown>;
+          const now = new Date();
+          return {
+            ...forecastFor(predictor, now),
+            previousExtreme: extremeBefore(predictor, now),
+          } as unknown as Record<string, unknown>;
         },
         getResource(): never {
           throw new Error("Not implemented");
@@ -364,12 +370,26 @@ export default function (app: ServerAPI): Plugin {
         : `Updated tide forecast from ${station.name}, ${Math.round(distance)} km away`;
     }
 
-    function forecastFor(predictor: Predictor): Forecast {
-      const now = new Date();
+    function forecastFor(predictor: Predictor, now = new Date()): Forecast {
       return predictor.getExtremesPrediction({
         start: now,
         end: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
       });
+    }
+
+    // The latest high or low before the forecast. With it a client has the
+    // extremes on both sides of now, to place the current height between them.
+    // It stays out of `extremes`, whose first item is the next extreme.
+    function extremeBefore(predictor: Predictor, time: Date) {
+      return (
+        predictor
+          .getExtremesPrediction({
+            start: new Date(time.getTime() - PREVIOUS_EXTREME_WINDOW),
+            end: time,
+          })
+          .extremes.filter((extreme) => extreme.time < time)
+          .at(-1) ?? null
+      );
     }
 
     // Runs from a timer and a delta callback, which both drop its promise, so

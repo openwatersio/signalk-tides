@@ -524,6 +524,30 @@ describe('plugin', () => {
     });
   });
 
+  describe('tides resource', () => {
+    it('gives the previous extreme apart from the upcoming ones', async () => {
+      const { app, sendPosition } = buildApp();
+      plugin = createPlugin(app);
+      await plugin.start({}, () => {});
+      await sendPosition(SF);
+
+      type Extreme = { time: Date; high: boolean };
+      const provider = vi.mocked(app.registerResourceProvider).mock.calls.find(([p]) => p.type === 'tides')![0];
+      const before = Date.now();
+      const { previousExtreme, extremes } = (await provider.methods.listResources({})) as unknown as {
+        previousExtreme: Extreme;
+        extremes: Extreme[];
+      };
+
+      // The first item stays the next extreme
+      expect(extremes[0].time.getTime()).toBeGreaterThanOrEqual(before);
+      expect(previousExtreme.time.getTime()).toBeLessThan(extremes[0].time.getTime());
+      expect(previousExtreme.time.getTime()).toBeLessThanOrEqual(Date.now());
+      // Nothing is missing between the two
+      expect(previousExtreme.high).toBe(!extremes[0].high);
+    });
+  });
+
   describe('start', () => {
     it('throws synchronously so the server can roll back', () => {
       const { app } = buildApp();
