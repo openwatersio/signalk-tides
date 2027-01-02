@@ -44,6 +44,8 @@ interface Config {
 // Recompute and republish on a fixed interval. Predictions are computed locally
 // by slackwater, so this is cheap and needs no configuration.
 const UPDATE_INTERVAL = 60 * 1000; // 1 minute
+// Reload the forecast even when no position delta asks for it
+const FORECAST_INTERVAL = 60 * 60 * 1000; // 1 hour
 const API_PATH = "/signalk/v2/api/tides";
 const COMPENSATED_DEPTH_PATH = "environment.depth.belowChartDatum" as Path;
 
@@ -634,6 +636,12 @@ export default function (app: ServerAPI): Plugin {
     // Recompute the current height and next tides every minute
     const updateTimer = setInterval(updateTides, UPDATE_INTERVAL);
     unsubscribes.push(() => clearInterval(updateTimer));
+
+    // A forecast covers a week and is otherwise loaded on position deltas only.
+    // Without a GPS, a configured or cached station would run out of highs and
+    // lows after that week.
+    const forecastTimer = setInterval(updatePosition, FORECAST_INTERVAL);
+    unsubscribes.push(() => clearInterval(forecastTimer));
   }
 
   return plugin;
